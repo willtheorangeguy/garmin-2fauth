@@ -1,0 +1,21 @@
+<strings>
+    <string id="AppName">2FAuth for Garmin</string>
+    <string id="Instance">Instance name</string>
+    <string id="Url">HTTPS installation URL</string>
+    <string id="Token">Personal access token (synthetic in this preview)</string>
+    <string id="Auto">Automatically refresh codes</string>
+    <string id="LockTime">Privacy lock after inactivity</string>
+    <string id="Seconds30">30 seconds</string>
+    <string id="Seconds60">1 minute</string>
+    <string id="Seconds120">2 minutes</string>
+    <string id="Off">Off</string>
+    <string id="Sort">Account order</string>
+    <string id="FavouritesFirst">Favourites first</string>
+    <string id="Alphabetical">Alphabetical</string>
+    <string id="ServerOrder">Server order</string>
+    <string id="DefaultGroup">Default group (-2 all, -1 favourites, 0 ungrouped, or group ID)</string>
+    <string id="Usernames">Show usernames</string>
+    <string id="Vibrate">Vibrate when a code refreshes</string>
+    <string id="Warning">Countdown warning seconds</string>
+    <string id="Remember">Remember last selected account</string>
+</strings>

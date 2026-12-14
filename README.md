@@ -1,0 +1,33 @@
+# 2FAuth for Garmin
+
+An unofficial, MIT-licensed Connect IQ client for reviewing server-generated TOTP codes on a Garmin watch. The development target is the **Forerunner 170**. This repository and icon are independent of Garmin and the 2FAuth maintainers.
+
+**Developer preview.** The PRG accepts the public synthetic fixture token only. Real personal access tokens are gated on verified redirect protection in Garmin's relay. The simulator exercised direct HTTPS against the local fixture with relaxed certificate validation for its short-lived development certificate. See [Feasibility](docs/FEASIBILITY.md) and [Security](docs/SECURITY.md).
+
+| Accounts | Selected code | At expiry |
+| --- | --- | --- |
+| ![Forerunner 170 simulator showing nine accounts](docs/screenshots/accounts.png) | ![Simulator showing a synthetic six-digit code and green timer](docs/screenshots/otp.png) | ![Simulator hiding an expired code](docs/screenshots/expired.png) |
+
+The app supports button and touch browsing, a countdown ring, automatic refresh, six- and eight-digit values, variable periods, groups, favourites, sorting, a Glance and an inactivity privacy lock. Account names are loaded for the current session. Favourites and the last selection use local account IDs. HOTP and Steam accounts are unavailable in the code view.
+
+The intended deployment uses the watch, Garmin Connect on a paired phone, and the user's 2FAuth instance. The watch calls Garmin's `Communications.makeWebRequest` API. There is no separate companion app or production proxy component in this project. [Garmin HTTPS documentation](https://developer.garmin.com/connect-iq/articles/core-topics/HTTPS.html)
+
+## Build and try the preview
+
+Install Garmin's [official SDK and Monkey C tools](https://developer.garmin.com/connect-iq/sdk/), add the Forerunner 170 profile in SDK Manager, and create a developer signing key. Use Python 3.10 or later and a Java runtime compatible with the SDK.
+
+```text
+python scripts/ciq.py doctor
+python scripts/ciq.py sideload --key PATH_TO_DEVELOPER_KEY.der
+python scripts/ciq.py size
+```
+
+For a connected watch, copy `build/TwoFAuth.prg` to `GARMIN/APPS` using the mounted Garmin storage or Windows MTP explorer. Disconnect USB and open the app from the watch's apps list. Hold UP to open settings. For the simulator and synthetic HTTPS fixture, follow [Development](docs/DEVELOPMENT.md). For app settings, PAT creation, reverse proxies, private network and Tailscale examples, see [Setup](docs/SETUP.md).
+
+## Project documentation
+
+- [Architecture](docs/ARCHITECTURE.md) and [2FAuth API contract](docs/API.md)
+- [Device compatibility and manual test checklist](docs/COMPATIBILITY.md)
+- [Development and simulator checks](docs/DEVELOPMENT.md)
+- [Security and threat model](docs/SECURITY.md) and [privacy policy](PRIVACY.md)
+- [Release and Store readiness](docs/RELEASE.md) and [contributing](CONTRIBUTING.md)

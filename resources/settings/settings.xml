@@ -1,0 +1,32 @@
+<settings>
+    <setting propertyKey="@Properties.instanceName" title="@Strings.Instance">
+        <settingConfig type="alphaNumeric" maxLength="72"/>
+    </setting>
+    <setting propertyKey="@Properties.baseUrl" title="@Strings.Url">
+        <settingConfig type="alphaNumeric" maxLength="512"/>
+    </setting>
+    <setting propertyKey="@Properties.token" title="@Strings.Token">
+        <settingConfig type="password" maxLength="4096"/>
+    </setting>
+    <setting propertyKey="@Properties.autoRefresh" title="@Strings.Auto"><settingConfig type="boolean"/></setting>
+    <setting propertyKey="@Properties.lockSeconds" title="@Strings.LockTime">
+        <settingConfig type="list">
+            <listEntry value="30">@Strings.Seconds30</listEntry>
+            <listEntry value="60">@Strings.Seconds60</listEntry>
+            <listEntry value="120">@Strings.Seconds120</listEntry>
+            <listEntry value="0">@Strings.Off</listEntry>
+        </settingConfig>
+    </setting>
+    <setting propertyKey="@Properties.sorting" title="@Strings.Sort">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.FavouritesFirst</listEntry>
+            <listEntry value="1">@Strings.Alphabetical</listEntry>
+            <listEntry value="2">@Strings.ServerOrder</listEntry>
+        </settingConfig>
+    </setting>
+    <setting propertyKey="@Properties.defaultGroup" title="@Strings.DefaultGroup"><settingConfig type="numeric" min="-2"/></setting>
+    <setting propertyKey="@Properties.usernames" title="@Strings.Usernames"><settingConfig type="boolean"/></setting>
+    <setting propertyKey="@Properties.vibrate" title="@Strings.Vibrate"><settingConfig type="boolean"/></setting>
+    <setting propertyKey="@Properties.warning" title="@Strings.Warning"><settingConfig type="numeric" min="1" max="30"/></setting>
+    <setting propertyKey="@Properties.remember" title="@Strings.Remember"><settingConfig type="boolean"/></setting>
+</settings>

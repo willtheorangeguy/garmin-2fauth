@@ -1,0 +1,13 @@
+<properties>
+    <property id="instanceName" type="string"></property>
+    <property id="baseUrl" type="string"></property>
+    <property id="token" type="string"></property>
+    <property id="autoRefresh" type="boolean">true</property>
+    <property id="lockSeconds" type="number">60</property>
+    <property id="sorting" type="number">2</property>
+    <property id="defaultGroup" type="number">-2</property>
+    <property id="usernames" type="boolean">true</property>
+    <property id="vibrate" type="boolean">false</property>
+    <property id="warning" type="number">5</property>
+    <property id="remember" type="boolean">true</property>
+</properties>

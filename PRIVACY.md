@@ -1,0 +1,7 @@
+# Privacy policy
+
+2FAuth for Garmin is an unofficial open-source Connect IQ client. It uses the server address and credential supplied by the user to communicate with the user's 2FAuth instance through Garmin's Connect IQ communication infrastructure. In the developer preview only synthetic bearer credentials are accepted. Garmin operates the relay and its own apps under its separate policies. The app's maintainers do not receive the values sent to the user's server.
+
+In memory, the application handles account display names, group names, account identifiers, and the selected server-generated code. It reads the installation URL, instance name, access token, and display options from Garmin application settings when configured, or uses session-only values where supported. Local storage may contain the installation URL as a preference scope, favourite account IDs and the last-selected ID. The app does not request underlying TOTP seeds, persist codes, collect analytics, display advertising or send user data to a maintainer service.
+
+Use **Remove access token** in the watch app to clear its local settings and favourites, and **Clear local metadata** to remove saved selections. The 2FAuth operator controls its own records and can revoke the PAT. Watch settings synced or backed up separately are controlled by the relevant platform. Contact the project maintainers through the project's issue tracker once published. Keep credentials and real account metadata out of support requests. The final Store listing must provide a stable public contact and policy URL.

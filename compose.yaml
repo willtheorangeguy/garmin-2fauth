@@ -1,0 +1,10 @@
+services:
+  mock:
+    image: python:3.13-alpine
+    working_dir: /fixture
+    command: ["python", "mock/server.py", "--host", "0.0.0.0"]
+    volumes:
+      - ./mock:/fixture/mock:ro
+      - ./.local:/fixture/.local:ro
+    ports:
+      - "127.0.0.1:9443:9443"
