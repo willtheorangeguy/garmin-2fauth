@@ -10,7 +10,7 @@ The current PRG and IQ are developer preview artifacts signed with a local devel
 
 ## CI
 
-CI runs fixture tests and validates Compose on the hosted runner. Tag builds and manually requested SDK builds require an explicitly provisioned and trusted self-hosted Linux runner with labels `self-hosted` and `garmin-ciq`, the official installed SDK and device profile, Java, OpenSSL and a running simulator. The SDK is not mirrored or downloaded by CI. Accept Garmin's current license through the official installation mechanism. [SDK agreement](https://developer.garmin.com/downloads/connect-iq/sdks/agreement.html)
+CI runs fixture tests and validates Compose on the hosted runner. Set the repository variable `CONNECTIQ_RUNNER_ENABLED` to `true` once the runner is available. Tag builds and manually requested SDK builds require an explicitly provisioned and trusted self-hosted Linux runner with labels `self-hosted` and `garmin-ciq`, the official installed SDK and device profile, Java, OpenSSL and a running simulator. The SDK is not mirrored or downloaded by CI. Accept Garmin's current license through the official installation mechanism. [SDK agreement](https://developer.garmin.com/downloads/connect-iq/sdks/agreement.html)
 
 The workflow generates an ephemeral developer signing key, produces a PRG and packages the IQ on version tags. These are GitHub Actions artifacts. For a separately authorized production signing workflow, use a protected GitHub environment and store a base64-encoded DER in an environment secret such as `CONNECTIQ_RELEASE_KEY_B64`. Decode into the runner temp directory, pass its path as `CONNECTIQ_KEY`, and remove it in an always-run cleanup step. Keep publishing permissions out of the build workflow.
 

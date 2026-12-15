@@ -21,7 +21,7 @@ jobs:
       - run: python -m unittest discover -s tests -p 'test_*.py'
       - run: docker compose config --quiet
   connect-iq:
-    if: github.event_name == 'workflow_dispatch' && inputs.sdk_build || startsWith(github.ref, 'refs/tags/v')
+    if: vars.CONNECTIQ_RUNNER_ENABLED == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.sdk_build) || startsWith(github.ref, 'refs/tags/v'))
     runs-on: [self-hosted, garmin-ciq]
     env:
       CONNECTIQ_KEY: ${{ runner.temp }}/2fauth-ci-key.der
