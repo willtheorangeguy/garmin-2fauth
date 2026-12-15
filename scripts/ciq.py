@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import uuid
+from urllib.parse import urlsplit
 from xml.sax.saxutils import escape
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -51,16 +52,16 @@ def monkeydo(sdk, app, *, test=False):
         java_tool(sdk, "monkeydodeux.MonkeyDoDeux", *command)
 
 
-def fixture_jungle(scenario):
+def fixture_jungle(scenario, fixture_url):
     working = ROOT / ".local" / "fixture"
     resources = working / "resources"
     resources.mkdir(parents=True, exist_ok=True)
     namespace = uuid.UUID("9c714320-afd8-4996-b0ae-5de778ee767d")
-    fixture_id = uuid.uuid5(namespace, scenario).hex
+    fixture_id = uuid.uuid5(namespace, scenario if fixture_url is None else fixture_url).hex
     manifest = (ROOT / "manifest.xml").read_text(encoding="utf-8")
     manifest = manifest.replace("656d81a845da4584b96f665316224ae8", fixture_id)
     (working / "manifest.xml").write_text(manifest, encoding="utf-8")
-    base = "https://127.0.0.1:9443" + ("/" + scenario if scenario else "")
+    base = fixture_url or "https://127.0.0.1:9443" + ("/" + scenario if scenario else "")
     properties = (
         "<properties>\n"
         '<property id="instanceName" type="string">Local fixture</property>\n'
@@ -70,6 +71,10 @@ def fixture_jungle(scenario):
         "</properties>\n"
     )
     (resources / "fixture.xml").write_text(properties, encoding="utf-8")
+    label = "2FAuth Relay Test" if fixture_url else "2FAuth Fixture"
+    (resources / "fixture-name.xml").write_text(
+        f'<strings><string id="AppName">{label}</string></strings>\n', encoding="utf-8"
+    )
     jungle = working / "fixture.jungle"
     jungle.write_text(
         "project.manifest = manifest.xml\n"
@@ -92,16 +97,16 @@ def key_path(candidate):
     return key
 
 
-def compile_app(sdk, key, action, scenario):
+def compile_app(sdk, key, action, scenario, fixture_url):
     output = ROOT / "build"
     output.mkdir(exist_ok=True)
     flags = []
     jungle = ROOT / "monkey.jungle"
-    if action == "fixture":
-        jungle = fixture_jungle(scenario)
+    if action in ("fixture", "fixture-sideload"):
+        jungle = fixture_jungle(scenario, fixture_url)
         output = output / "fixture"
         output.mkdir(exist_ok=True)
-        app = output / "TwoFAuthFixture.prg"
+        app = output / ("TwoFAuthRelay.prg" if action == "fixture-sideload" else "TwoFAuthFixture.prg")
         flags.extend(["-d", TARGET])
     elif action == "package":
         app = output / "TwoFAuth-preview.iq"
@@ -123,12 +128,27 @@ def compile_app(sdk, key, action, scenario):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("doctor", "build", "sim", "sideload", "test", "package", "size", "fixture", "simulator"))
+    parser.add_argument("action", choices=("doctor", "build", "sim", "sideload", "test", "package", "size",
+                                           "fixture", "fixture-sideload", "simulator"))
     parser.add_argument("--key", help="Path to a PKCS#8 DER developer key")
     parser.add_argument("--scenario", default="", choices=("", "invalid", "revoked", "slow", "switch",
                         "disconnect", "rate", "error", "empty", "large", "malformed", "sensitive",
                         "expired", "zeros", "skew", "redirect"), help="Synthetic fixture scenario")
+    parser.add_argument("--fixture-url", help="Trusted HTTPS origin of a synthetic phone-relay fixture")
     args = parser.parse_args()
+    if args.action == "fixture-sideload":
+        try:
+            origin = urlsplit(args.fixture_url or "")
+            if (origin.scheme != "https" or not origin.hostname or origin.username is not None
+                    or origin.password is not None or origin.path not in ("", "/") or origin.query
+                    or origin.fragment or not args.fixture_url.isascii() or origin.port == 0
+                    or any(char.isspace() or char == "\\" for char in args.fixture_url)):
+                raise ValueError()
+        except ValueError:
+            parser.error("fixture-sideload requires --fixture-url with a trusted HTTPS origin")
+        args.fixture_url = args.fixture_url.rstrip("/")
+    elif args.fixture_url:
+        parser.error("--fixture-url is only available for fixture-sideload")
     if args.action == "size":
         for product in sorted((ROOT / "build").glob("*")):
             if product.suffix in {".iq", ".prg"}:
@@ -145,7 +165,7 @@ def main():
         launcher = sdk / "bin" / ("simulator.exe" if os.name == "nt" else "connectiq")
         subprocess.Popen([str(launcher)], cwd=launcher.parent)
         return
-    app = compile_app(sdk, key_path(args.key), args.action, args.scenario)
+    app = compile_app(sdk, key_path(args.key), args.action, args.scenario, args.fixture_url)
     if args.action in ("sim", "test", "fixture"):
         monkeydo(sdk, app, test=args.action == "test")
 

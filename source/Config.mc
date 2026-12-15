@@ -2,9 +2,8 @@ import Toybox.Application.Properties;
 import Toybox.Application.Storage;
 import Toybox.Lang;
 
+(:background)
 module Config {
-    const FIXTURE_TOKEN = "synthetic-fixture-only";
-
     function normalize(value) {
         if (!(value instanceof String)) { return null; }
         var url = Config.trim(value);
@@ -76,12 +75,6 @@ module Config {
     function validToken(token) {
         return token instanceof String && token.length() > 0 && token.length() <= 4096 &&
             allowed(token, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._~+/=-");
-    }
-
-    function transportPermits(token) {
-        // makeWebRequest exposes no redirect policy or final URL. Keep real PATs out
-        // of this preview until the paired phone transports can enforce the boundary.
-        return FIXTURE_TOKEN.equals(token);
     }
 
     function stringSetting(key) {

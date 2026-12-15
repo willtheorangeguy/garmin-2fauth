@@ -2,7 +2,7 @@
     <string id="AppName">2FAuth for Garmin</string>
     <string id="Instance">Instance name</string>
     <string id="Url">HTTPS installation URL</string>
-    <string id="Token">Personal access token (synthetic in this preview)</string>
+    <string id="Token">2FAuth personal access token</string>
     <string id="Auto">Automatically refresh codes</string>
     <string id="LockTime">Privacy lock after inactivity</string>
     <string id="Seconds30">30 seconds</string>

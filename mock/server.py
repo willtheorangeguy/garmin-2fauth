@@ -7,10 +7,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 TOKEN = "synthetic-fixture-only"
+REDIRECT_CODES = (301, 302, 303, 307, 308)
 GROUPS = [{"id": 1, "name": "Personal"}, {"id": 2, "name": "Homelab"}]
 ACCOUNTS = [
     dict(id=i, service=service, account=user, group_id=group,
-         otp_type=kind, digits=digits, period=period, icon=None)
+         otp_type=kind, digits=digits, period=period, algorithm="sha1", icon=None)
     for i, service, user, group, kind, digits, period in [
         (1, "GitHub", "Personal account", 1, "totp", 6, 30),
         (2, "Google", "Personal", 1, "totp", 6, 30),
@@ -29,12 +30,14 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
-    def reply(self, status, payload, *, malformed=False):
+    def reply(self, status, payload, *, malformed=False, location=None):
         body = b"[not valid json" if malformed else json.dumps(payload).encode()
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
+        if location is not None:
+            self.send_header("Location", location)
         self.end_headers()
         try:
             self.wfile.write(body)
@@ -43,14 +46,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         url = urlsplit(self.path)
+        if url.path.startswith("/probe/"):
+            return self.relay_probe(url.path)
         if url.path == "/redirect-sink":
-            print("redirect destination received Authorization:", bool(self.headers.get("Authorization")), flush=True)
-            return self.reply(200, {"authorization_received": bool(self.headers.get("Authorization"))})
+            forwarded = self.headers.get("Authorization") is not None
+            print("redirect destination received Authorization:", forwarded, flush=True)
+            label = "Header forwarded" if forwarded else "Header absent"
+            return self.reply(200, [dict(ACCOUNTS[0], service=label, account="Synthetic redirect sink")])
         if url.path.startswith("/redirect/"):
-            self.send_response(302)
-            self.send_header("Location", f"https://localhost:{self.server.server_port}/redirect-sink")
-            self.end_headers()
-            return
+            if self.headers.get("Authorization") != "Bearer " + TOKEN:
+                return self.reply(401, {})
+            destination = f"https://localhost:{self.server.server_port}/redirect-sink"
+            return self.reply(302, {"redirect": True}, location=destination)
         prefix, marker, route = url.path.partition("/api/v1/")
         scenario = prefix.strip("/")
         print("fixture:", scenario or "success", route, flush=True)
@@ -67,7 +74,8 @@ class Handler(BaseHTTPRequestHandler):
         if scenario in {"slow", "switch"} and (scenario == "slow" or route.startswith("twofaccounts/1")):
             time.sleep(8)
         query = parse_qs(url.query)
-        if query.get("withSecret", ["0"])[0] != "0":
+        secret_mode = query.get("withSecret", ["0"])
+        if secret_mode not in (["0"], ["1"]):
             return self.reply(400, {})
         accounts = ACCOUNTS
         if scenario == "empty":
@@ -81,6 +89,14 @@ class Handler(BaseHTTPRequestHandler):
         if route == "twofaccounts":
             if "withOtp" in query:
                 return self.reply(400, {})
+            redirect = getattr(self.server, "redirect_origin", None)
+            if redirect is not None:
+                status = self.server.redirect_status
+                print(f"redirect source HTTP {status}; synthetic header received", flush=True)
+                return self.reply(status, {"redirect": True}, location=redirect + "/redirect-sink")
+            if secret_mode == ["1"]:
+                accounts = [dict(item, secret="GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ")
+                            if item["otp_type"] == "totp" else item for item in accounts]
             return self.reply(200, accounts, malformed=scenario == "malformed")
         parts = route.split("/")
         if len(parts) == 3 and parts[0] == "groups" and parts[2] == "twofaccounts":
@@ -99,6 +115,24 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, record)
         return self.reply(404, {})
 
+    def relay_probe(self, path):
+        prefix, case = path.rsplit("/", 1)
+        authorization = self.headers.get("Authorization")
+        origin = getattr(self.server, "redirect_origin", None)
+        if prefix == "/probe/sink" and case in ("control", *map(str, REDIRECT_CODES)):
+            present = authorization is not None
+            print(f"relay sink {case}: Authorization present={present}", flush=True)
+            return self.reply(200, {"probe": case, "authorization_received": present})
+        if authorization != "Bearer " + TOKEN:
+            return self.reply(401, {})
+        if path == "/probe/baseline":
+            print("relay baseline: synthetic Authorization received", flush=True)
+            return self.reply(200, {"probe": "baseline", "authorization_received": True})
+        if prefix == "/probe/redirect" and case in map(str, REDIRECT_CODES) and origin is not None:
+            print(f"relay source {case}: synthetic Authorization received", flush=True)
+            return self.reply(int(case), {"redirect": True}, location=origin + "/probe/sink/" + case)
+        return self.reply(404, {})
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -106,12 +140,29 @@ def main():
     parser.add_argument("--port", type=int, default=9443)
     parser.add_argument("--cert", default=".local/mock-cert.pem")
     parser.add_argument("--key", default=".local/mock-key.pem")
+    parser.add_argument("--plain-http", action="store_true", help="Loopback backend for a fixture HTTPS terminator")
+    parser.add_argument("--redirect-origin", help="HTTPS origin for the fixture redirect sink")
+    parser.add_argument("--redirect-status", type=int, choices=REDIRECT_CODES, default=302)
     args = parser.parse_args()
-    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    context.load_cert_chain(args.cert, args.key)
+    if args.plain_http and args.host != "127.0.0.1":
+        parser.error("--plain-http requires the IPv4 loopback address")
+    if args.redirect_origin:
+        origin = urlsplit(args.redirect_origin)
+        if (origin.scheme != "https" or not origin.hostname or origin.username is not None
+                or origin.password is not None or origin.path not in ("", "/")
+                or origin.query or origin.fragment or not args.redirect_origin.isascii()
+                or any(char.isspace() or char == "\\" for char in args.redirect_origin)):
+            parser.error("--redirect-origin must be an HTTPS origin without credentials, path, query or fragment")
+        args.redirect_origin = args.redirect_origin.rstrip("/")
+    if not args.plain_http:
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(args.cert, args.key)
     with ThreadingHTTPServer((args.host, args.port), Handler) as server:
-        server.socket = context.wrap_socket(server.socket, server_side=True)
-        print("Synthetic HTTPS API ready", flush=True)
+        if not args.plain_http:
+            server.socket = context.wrap_socket(server.socket, server_side=True)
+        server.redirect_origin = args.redirect_origin
+        server.redirect_status = args.redirect_status
+        print("Synthetic fixture ready", flush=True)
         server.serve_forever()
 
 

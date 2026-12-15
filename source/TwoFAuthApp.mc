@@ -1,16 +1,20 @@
 import Toybox.Application;
 import Toybox.Application.Properties;
+import Toybox.Background;
+import Toybox.Time;
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.System;
 import Toybox.Timer;
 import Toybox.WatchUi;
 
+(:background)
 class TwoFAuthApp extends Application.AppBase {
     private var _home;
     function initialize() { AppBase.initialize(); }
 
     function getInitialView() {
+        Background.deleteTemporalEvent();
         _home = new HomeView();
         return [_home, new HomeInput(_home)];
     }
@@ -20,9 +24,18 @@ class TwoFAuthApp extends Application.AppBase {
     }
 
     function onStop(state) as Void {
-        if (_home != null) { _home.shutdown(); }
+        if (_home != null) {
+            _home.shutdown();
+            Vault.schedule(false);
+        }
         _home = null;
     }
+
+    function onStorageChanged() as Void {
+        if (_home != null) { _home.backgroundSync(); }
+    }
+
+    function getServiceDelegate() { return [new DailySeedSync()]; }
 
     function getGlanceView() {
         return [new AuthGlance()];
@@ -59,7 +72,6 @@ class HomeView extends WatchUi.View {
     var rows = [];
     var cursor = 0;
     var group = ALL;
-    var clipped = false;
     var otp;
     var prefs;
     var theme;
@@ -68,15 +80,13 @@ class HomeView extends WatchUi.View {
     private var _timer;
     private var _visible = false;
     private var _activity = 0;
-    private var _request = null;
     private var _accounts = [];
     private var _groups = [];
     private var _instance = "";
     private var _draftUrl = null;
-    private var _sessionUrl = null;
-    private var _enrolled = false;
+    private var _synced = 0;
+    private var _syncStatus = "";
     private var _unlocked = false;
-    private var _groupPending = false;
     private var _defaultGroupPending = false;
     private var _returnFocus = 0;
     private var _first = true;
@@ -84,8 +94,8 @@ class HomeView extends WatchUi.View {
     function initialize() {
         View.initialize();
         _timer = new Timer.Timer();
-        _api = new TwoFAuthClient(method(:receive));
-        otp = new OtpSession(_api);
+        _api = new SeedSync(method(:receiveSync));
+        otp = new OtpSession();
         prefs = new Preferences();
         theme = new Theme();
     }
@@ -111,10 +121,9 @@ class HomeView extends WatchUi.View {
 
     function shutdown() {
         _timer.stop();
-        _api.clear();
+        _api.cancel();
         otp.clear();
         _draftUrl = null;
-        _sessionUrl = null;
         _accounts = [];
         _groups = [];
         rows = [];
@@ -146,67 +155,49 @@ class HomeView extends WatchUi.View {
     private var _lastSecond = -1;
 
     function cancel() {
-        _request = null;
-        _api.cancel();
         otp.clear();
     }
 
     function reloadConfig() {
-        _sessionUrl = null;
         _draftUrl = null;
-        load(Config.stringSetting("baseUrl"), Config.trim(Config.stringSetting("token")), false);
-    }
-
-    function load(rawBase, token, temporary) {
         shutdownSession();
-        _instance = temporary ? "Session" : ResponseParser.label(Config.stringSetting("instanceName"));
-        _enrolled = Config.trim(rawBase).length() > 0 && token.length() > 0;
-        if (!_enrolled) {
-            showMessage("Set up 2FAuth", "Enter your server in Garmin Connect IQ settings.", "Hold UP for settings");
+        var config = Vault.settings();
+        Vault.configure(config);
+        if (config == null) {
+            showMessage("Set up 2FAuth", "Enter an HTTPS URL and access token in app settings.", "Hold UP for settings");
             return;
         }
-        var base = Config.normalize(rawBase);
-        if (base == null) {
-            showMessage("Invalid server URL", "Enter the full HTTPS installation URL.", "");
-            return;
-        }
-        if (!Config.validToken(token)) {
-            showMessage("Invalid access token", "Check the token in settings.", "");
-            return;
-        }
-        if (!Config.transportPermits(token)) {
-            showMessage("Preview build", "Use a synthetic fixture token. Real tokens are disabled.", "");
-            return;
-        }
-        if (temporary) { _sessionUrl = base; }
-        _api.configure(base, temporary ? token : null);
-        if (!temporary) { prefs.select(base); }
+        _instance = Vault.name(Config.stringSetting("instanceName"), 48);
+        prefs.select(config[0]);
         _unlocked = true;
-        var initial = Config.numberSetting("defaultGroup", ALL, ALL, 2147483647);
-        group = initial;
-        _defaultGroupPending = initial > 0;
-        refresh();
+        group = Config.numberSetting("defaultGroup", ALL, ALL, 2147483647);
+        _defaultGroupPending = group > 0;
+        var saved = Vault.read(config);
+        if (saved == null) {
+            refresh();
+            return;
+        }
+        showVault(saved);
+        if (Vault.due(saved, Time.now().value())) { _api.start(true); }
     }
 
     function shutdownSession() {
-        _request = null;
-        _api.clear();
+        _api.cancel();
         otp.clear();
         _accounts = [];
         _groups = [];
         rows = [];
         _unlocked = false;
         _returnFocus = 0;
-        _groupPending = false;
+        _synced = 0;
+        _syncStatus = "";
         _defaultGroupPending = false;
-        clipped = false;
         group = ALL;
         status = "";
         prefs.detach();
     }
 
     function lock() {
-        _sessionUrl = null;
         _draftUrl = null;
         shutdownSession();
         showMessage("2FAuth locked", "Press START to reopen", "");
@@ -225,52 +216,48 @@ class HomeView extends WatchUi.View {
     function refresh() {
         if (!_unlocked) { reloadConfig(); return; }
         cancel();
-        showMessage("2FAuth", "Loading accounts", "");
-        _request = :accounts;
-        if (!_api.accounts()) {
-            _request = null;
-            showMessage("Connection unavailable", _api.retrySeconds() > 0 ?
-                "Too many requests. Wait one minute." : "Check Garmin Connect and your server.", "START to retry");
+        _api.cancel();
+        showMessage("2FAuth", "Syncing accounts", "");
+        if (!_api.start(false)) { receiveSync(0); }
+    }
+
+    function receiveSync(code) {
+        if (!_unlocked) { return; }
+        var saved = Vault.read(Vault.settings());
+        _syncStatus = code == 200 ? "" : SyncMessage.describe(code);
+        if (saved != null) {
+            if (code == 200 || screen != :otp) { showVault(saved); }
+        } else {
+            showMessage("Sync unavailable", _syncStatus, "START to retry");
         }
     }
 
-    function receive(response, data, started) {
-        var kind = _request;
-        if (kind == null || !_unlocked) { return; }
-        if (kind == :otp) {
-            otp.receive(response, data, started);
-            WatchUi.requestUpdate();
-            return;
-        }
-        _request = null;
-        if (kind == :groups) {
-            var parsed = response == 200 ? ResponseParser.groups(data) : null;
-            _groups = parsed == null ? [] : parsed;
-            _groupPending = false;
-            if (screen == :groups) { groupList(parsed == null ? "Groups unavailable" : ""); }
-            return;
-        }
-        if (response != 200) {
-            showMessage("Connection unavailable", _api.describe(response), "START to retry");
-            return;
-        }
-        var parsed = ResponseParser.accounts(data);
-        if (parsed == null) {
-            showMessage("Unsupported response", "The server sent an unreadable account list.", "START to retry");
-            return;
-        }
-        clipped = data.size() > ResponseParser.LIMIT;
-        _accounts = parsed;
-        var keep = Config.flag("remember") ? prefs.last : 0;
-        if (_defaultGroupPending) {
-            var found = false;
-            for (var i = 0; i < _accounts.size(); i += 1) {
-                if (_accounts[i].group == group) { found = true; break; }
+    function backgroundSync() {
+        if (!_unlocked) { return; }
+        var saved = Vault.read(Vault.settings());
+        if (saved != null && saved["synced"] != _synced) { showVault(saved); }
+    }
+
+    function showVault(saved) {
+        otp.clear();
+        _synced = saved["synced"];
+        _accounts = [];
+        _groups = saved["groups"];
+        var known = {};
+        for (var i = 0; i < _groups.size(); i += 1) { known[_groups[i][0]] = true; }
+        var records = saved["accounts"];
+        for (var j = 0; j < records.size(); j += 1) {
+            var record = new OfflineAccount(records[j]);
+            _accounts.add(record);
+            if (record.group > 0 && !known.hasKey(record.group)) {
+                known[record.group] = true;
+                _groups.add([record.group, "Group " + record.group]);
             }
-            if (!found) { group = ALL; }
-            _defaultGroupPending = false;
         }
-        accountList(keep);
+        if (_defaultGroupPending && !known.hasKey(group)) { group = ALL; }
+        _defaultGroupPending = false;
+        var focus = _returnFocus > 0 ? _returnFocus : Config.flag("remember") ? prefs.last : 0;
+        accountList(focus);
     }
 
     function sortKey(item, mode) {
@@ -310,7 +297,7 @@ class HomeView extends WatchUi.View {
         }
         message = group == FAVOURITES ? "No favourites yet" : "No accounts available";
         status = rows.size() + (rows.size() == 1 ? " account" : " accounts");
-        if (clipped) { status = status + " • limited list"; }
+        if (_syncStatus.length() > 0) { status += " • offline"; }
         WatchUi.requestUpdate();
     }
 
@@ -328,24 +315,18 @@ class HomeView extends WatchUi.View {
     function openGroups() {
         cancel();
         cursor = 0;
-        if (!_groupPending) {
-            _request = :groups;
-            _groupPending = _api.groups();
-            if (!_groupPending) { _request = null; }
-        }
-        groupList(_groupPending ? "Loading groups" : "");
+        groupList("");
     }
 
     function settings() {
         cancel();
-        _groupPending = false;
         screen = :settings;
         title = "Settings";
         var refreshLabel = Config.flag("autoRefresh") ? "Auto refresh: on" : "Auto refresh: off";
         var userLabel = Config.flag("usernames") ? "Usernames: shown" : "Usernames: hidden";
         rows = [[:refresh, "Refresh accounts"], [:groups, "Browse groups"], [:favorite, "Toggle favourite"],
                 [:auto, refreshLabel], [:users, userLabel], [:sort, sortLabel()], [:lock, "Lock app"],
-                [:session, "Session setup"], [:clear, "Clear local metadata"], [:forget, "Remove access token"],
+                [:session, "Enter URL and token"], [:clear, "Clear favourites"], [:forget, "Remove account seeds"],
                 [:status, "Connection status"], [:about, "About"]];
         cursor = 0;
         status = _instance.length() == 0 ? "2FAuth" : _instance;
@@ -372,11 +353,12 @@ class HomeView extends WatchUi.View {
         else if (screen == :groups && rows.size() > 0) {
             group = rows[cursor][0];
             cancel();
-            _groupPending = false;
             accountList(0);
         } else if (screen == :settings) { option(rows[cursor][0]); }
         else if (screen == :confirm) {
+            Vault.configure(null);
             Config.clearCredentials();
+            Background.deleteTemporalEvent();
             prefs.clear();
             reloadConfig();
         } else if (screen == :info) { settings(); }
@@ -388,9 +370,8 @@ class HomeView extends WatchUi.View {
 
     function openOtp(account) {
         cancel();
-        _request = :otp;
         _returnFocus = account.id;
-        if (_sessionUrl == null) { prefs.remember(account.id); }
+        prefs.remember(account.id);
         screen = :otp;
         rows = [];
         _lastSecond = -1;
@@ -404,15 +385,16 @@ class HomeView extends WatchUi.View {
         else if (choice == :lock) { lock(); }
         else if (choice == :session) { openText(false); }
         else if (choice == :forget) {
-            showMessage("Remove access token?", "Also clear the URL and local favourites.", "START to confirm");
+            showMessage("Remove offline seeds?", "Also clear the URL, token, and favourites.", "START to confirm");
             screen = :confirm;
         } else if (choice == :clear) {
             prefs.clear();
             info("Local data cleared", "Favourites and the last selection were removed.");
         } else if (choice == :about) {
-            info("2FAuth for Garmin", "Version 0.1.0\nUnofficial community client");
+            info("2FAuth for Garmin", "Version 0.2.0\nUnofficial community client");
         } else if (choice == :status) {
-            info("Connection", _accounts.size() > 0 ? "Account list loaded." : "Open Garmin Connect and refresh accounts.");
+            info("Connection", _syncStatus.length() > 0 ? _syncStatus :
+                _synced > 0 ? "Offline accounts available." : "Open Garmin Connect and refresh accounts.");
         } else if (choice == :favorite && _unlocked && _returnFocus > 0) {
             prefs.toggle(_returnFocus);
             info(prefs.fav(_returnFocus) ? "Favourite saved" : "Favourite removed", "Find favourites in Groups.");
@@ -436,7 +418,6 @@ class HomeView extends WatchUi.View {
     function back() {
         if (screen == :otp || screen == :groups || screen == :settings) {
             cancel();
-            _groupPending = false;
             if (_unlocked) { accountList(_returnFocus); }
             else { reloadConfig(); }
             return true;
@@ -447,7 +428,7 @@ class HomeView extends WatchUi.View {
 
     function openText(tokenStage) {
         if (!(WatchUi has :TextPicker)) {
-            info("Session setup unavailable", "Use Connect IQ settings or a sideload SET file.");
+            info("Watch setup unavailable", "Use Connect IQ settings or a sideload SET file.");
             return;
         }
         WatchUi.pushView(new WatchUi.TextPicker(""), new SetupInput(self, tokenStage), WatchUi.SLIDE_IMMEDIATE);
@@ -458,11 +439,18 @@ class HomeView extends WatchUi.View {
         if (tokenStage) {
             var url = _draftUrl;
             _draftUrl = null;
-            if (url != null) { load(url, Config.trim(value), true); }
+            var token = Config.trim(value);
+            if (url != null && Config.validToken(token)) {
+                Properties.setValue("baseUrl", url);
+                Properties.setValue("token", token);
+                reloadConfig();
+            } else {
+                info("Invalid access token", "Check the token and enter it again.");
+            }
         } else {
             _draftUrl = Config.normalize(value);
             if (_draftUrl == null) { info("Invalid server URL", "Enter the full HTTPS installation URL."); }
-            else { info("URL accepted", "Press START to enter the session token."); screen = :token; }
+            else { info("URL accepted", "Press START to enter the access token."); screen = :token; }
         }
     }
 

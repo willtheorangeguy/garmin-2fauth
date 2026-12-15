@@ -11,45 +11,56 @@ function testUrl(logger) as Boolean {
     Test.assert(null == Config.normalize("https://example.test/a/../b"));
     Test.assert(null == Config.normalize("https://example.test:99999"));
     Test.assertEqual(false, Config.validToken("synthetic\r\nHost: other"));
-    Test.assertEqual(false, Config.transportPermits("real-token-placeholder"));
     return true;
 }
 
 (:test)
-function testAccountAllowlist(logger) as Boolean {
-    var rows = ResponseParser.accounts([{"id" => 7, "service" => "Example", "account" => "User",
-        "otp_type" => "totp", "digits" => 8, "secret" => "synthetic", "group_id" => null}]);
-    Test.assertEqual(1, rows.size());
-    Test.assertEqual(0, rows[0].group);
-    Test.assertEqual(true, rows[0].supported());
-    Test.assert(null == ResponseParser.accounts({"data" => []}));
-    var unsupported = new Account({"id" => 9, "otp_type" => "hotp", "digits" => 6});
-    Test.assertEqual(false, unsupported.supported());
+function testAccountImport(logger) as Boolean {
+    var key = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+    var input = [{"id" => 7, "service" => "Example", "account" => "User",
+        "otp_type" => "totp", "digits" => 8, "algorithm" => "sha1", "period" => 45,
+        "secret" => key, "group_id" => null, "unwanted" => "discard"},
+        {"id" => 9, "otp_type" => "hotp", "digits" => 6, "secret" => key},
+        {"id" => 10, "otp_type" => "totp", "digits" => 6, "algorithm" => "sha1", "period" => 30}];
+    var rows = Vault.accounts(input);
+    Test.assertEqual(3, rows.size());
+    Test.assertEqual(8, rows[0].size());
+    Test.assertEqual(0, rows[0][3]);
+    Test.assertEqual(45, rows[0][5]);
+    Test.assertEqual(key, rows[0][7]);
+    Test.assert(null == rows[1][7]);
+    Test.assert(null == rows[2][7]);
+    Test.assert(null == Vault.accounts([input[0], input[0]]));
+    Test.assert(null == Vault.accounts({"data" => []}));
+    Test.assert(null == Vault.seed("MZ======"));
+    Test.assertEqual("MY", Vault.seed("my======"));
     return true;
 }
 
 (:test)
-function testOtpBoundaries(logger) as Boolean {
-    var code = OtpWindow.create("00123456", 45, 101, 1000, 2500, 102);
-    Test.assertEqual("0012 3456", code.text);
-    Test.assertEqual(31500, code.remainingMillis(2500, 102));
-    Test.assertEqual(0, code.remainingMillis(34000, 134));
-    Test.assertEqual(0, code.remainingMillis(33300, 135));
-    Test.assertEqual(:expired, OtpWindow.create("001234", 30, 119, 1000, 1001, 119));
-    Test.assertEqual(:clock, OtpWindow.create("001234", 30, 101, 1000, 2500, 191));
+function testRfc6238(logger) as Boolean {
+    var sha1 = new OfflineAccount([1, "Example", "", 0, 8, 30, "sha1",
+        "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"]);
+    var sha256 = new OfflineAccount([2, "Example", "", 0, 8, 30, "sha256",
+        "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZA"]);
+    Test.assertEqual("94287082", LocalTotp.generate(sha1, 59));
+    Test.assertEqual("07081804", LocalTotp.generate(sha1, 1111111109));
+    Test.assertEqual("46119246", LocalTotp.generate(sha256, 59));
+    Test.assertEqual("68084774", LocalTotp.generate(sha256, 1111111109));
+    sha1.digits = 6;
+    Test.assertEqual("287082", LocalTotp.generate(sha1, 59));
+    sha1.period = 45;
+    Test.assertEqual(LocalTotp.generate(sha1, 45), LocalTotp.generate(sha1, 89));
+    Test.assert(!LocalTotp.generate(sha1, 89).equals(LocalTotp.generate(sha1, 90)));
     return true;
 }
 
 (:test)
-function testSelectedOtp(logger) as Boolean {
-    var account = new Account({"id" => 5, "otp_type" => "totp", "digits" => 6});
-    var response = {"id" => 5, "otp_type" => "totp", "period" => 30,
-        "otp" => {"password" => "001234", "generated_at" => 103, "next_password" => "123456"}};
-    var value = ResponseParser.otp(response, account, 1000, 1200, 103);
-    Test.assertEqual("001 234", value.text);
-    response["otp_type"] = "hotp";
-    Test.assertEqual(:type, ResponseParser.otp(response, account, 1000, 1200, 103));
-    response["id"] = 99;
-    Test.assertEqual(:invalid, ResponseParser.otp(response, account, 1000, 1200, 103));
+function testDailySync(logger) as Boolean {
+    Test.assert(Vault.due(null, 1000));
+    var state = {"synced" => 1000};
+    Test.assert(!Vault.due(state, 1000 + 86399));
+    Test.assert(Vault.due(state, 1000 + 86400));
+    Test.assert(Vault.due(state, 990));
     return true;
 }

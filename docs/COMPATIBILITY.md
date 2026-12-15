@@ -1,6 +1,6 @@
 # Device compatibility
 
-Only the **Forerunner 170** (`fr170`) is in the manifest. The simulator profile was SDK 9.2.0 and reported firmware API 6.0.3. Windows enumerated the physical watch as an MTP device. Installation and the paired Garmin Connect relay remain untested on the physical watch.
+Only the **Forerunner 170** (`fr170`) is in the manifest. The simulator profile was SDK 9.2.0 and reported firmware API 6.0.3. A physical Forerunner 170 successfully opened the sideloaded app and reached a private HTTPS 2FAuth instance through Garmin Connect on an iPhone after Local Network access was enabled. The LAN check sent no credentials.
 
 | Candidate | Local SDK profile | Status |
 | --- | --- | --- |
@@ -15,11 +15,15 @@ Source for model profiles and screen classes. [Garmin compatible devices](https:
 
 ## Physical Forerunner 170 checklist
 
-- [ ] Sideload the PRG, disconnect USB and open it. Confirm START, BACK, UP, DOWN, long UP and touch on the first app screen.
+- [x] Sideload the PRG, disconnect USB and open it.
+- [ ] Confirm START, BACK, UP, DOWN, long UP and touch on the physical watch.
 - [ ] Try the native text-picker session setup with a synthetic token. Check paste/length limits before considering real PAT entry.
 - [ ] Test sideload SET settings. Verify Store settings round trip separately with an expressly authorized beta.
-- [ ] Pair a phone in Garmin Connect and use a synthetic fixture behind a trusted certificate. Verify a public DNS route, LAN DNS and private split DNS, and Tailscale. Repeat on Android and iOS before claiming both.
-- [ ] Capture the *presence* of a synthetic Authorization header, never its value, for same-origin hops, different host/port, HTTPS to HTTP, and chained redirects. Confirm behavior with both phone and native transports if present.
-- [ ] Check groups, duplicate usernames, favourites, leading zeroes, eight digits, a nonstandard period, and HOTP suppression. Compare a selected code to the fixture response. For a real instance, defer testing with a PAT until transport verification.
-- [ ] Unpair phone or take the server offline while a code is active. Check expiry hiding, back/lock cleanup, stale callbacks, auto refresh, and Glance privacy.
+- [x] Verify an unauthenticated 2FAuth API request over private LAN HTTPS from the Forerunner 170 paired to an iPhone. Enable Garmin Connect's Local Network permission when iOS blocks the request.
+- [ ] Synchronize synthetic account seeds through the paired phone. Verify public and private routes and Tailscale as applicable. Repeat on Android and iOS before claiming both.
+- [x] Measure cross-host HTTPS redirects on the physical Forerunner 170 paired with an iPhone. The sink received the synthetic Authorization header for 301, 302, 303, 307 and 308. This fails the release requirement. [Feasibility results](FEASIBILITY.md)
+- [ ] Re-run redirect checks against any proposed safe transport, including cross-host and port changes, HTTPS to HTTP, and chained redirects.
+- [ ] Check groups, duplicate usernames, favourites, leading zeroes, eight digits, a nonstandard period, and HOTP suppression. Compare a selected local code to an independent RFC 6238 implementation using the synthetic seed and current time.
+- [ ] Unpair phone or take the server offline while a code is active. Check local code rotation, expiry hiding, back/lock cleanup, and Glance privacy. Reopen the app offline to verify the snapshot survives restart.
+- [ ] Leave the app closed for a scheduled sync. Verify a change is visible on the next open, and repeat with Garmin Connect unavailable to confirm the prior snapshot remains usable.
 - [ ] Check renderer behavior when the screen dims, on return from an interruption, and for a `large` account list.

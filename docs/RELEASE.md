@@ -1,8 +1,8 @@
 # Release and Connect IQ Store readiness
 
-The current PRG and IQ are developer preview artifacts signed with a local development key. The build result can be sideloaded for controlled tests. Public Store publication remains blocked on the production credential gate and paired-watch validation.
+The current PRG and IQ are developer preview artifacts signed with a local development key. The build result can be sideloaded for controlled tests. Before public Store submission, validate the offline preview's settings workflow and daily sync on a physical watch, and include the security disclosure in the listing.
 
-1. Obtain a documented, enforceable cross-origin redirect policy for Garmin's relay or equivalent supported transport. Validate with synthetic credentials across supported mobile and firmware versions.
+1. Verify both first sync and offline code generation on a physical watch using synthetic seeds. Retain the iPhone redirect finding in the listing while the affected transport remains in use.
 2. Exercise the physical checklist, settings sync, inactivity controls and all queued communication scenarios. Choose a minimum supported firmware from actual results.
 3. Establish a public privacy policy URL and support contact. Review the provisional title for descriptive trademark use and retain the original shield artwork. The project uses platform fonts and no Garmin or 2FAuth logo assets. Review Garmin's current terms. [Review guidelines](https://developer.garmin.com/connect-iq/articles/app-review-guidelines/Overview.html) · [Brand guidelines](https://developer.garmin.com/brand-guidelines/connect-iq/)
 4. Sign an authorized release build with the production DER key and retain it securely for future updates. Run `python scripts/ciq.py package --key PATH_TO_PRODUCTION_KEY.der`, then verify the manifest and supported targets.
@@ -16,4 +16,6 @@ The workflow generates an ephemeral developer signing key, produces a PRG and pa
 
 ## Draft Store description
 
-2FAuth for Garmin provides quick access to time-based two-factor codes from your own 2FAuth server. Browse accounts and groups, mark favourites, and view a selected code with a countdown. Uses the Garmin Connect phone connection and an HTTPS 2FAuth instance. This is an unofficial community client independent of Garmin and the 2FAuth maintainers.
+2FAuth for Garmin syncs account seeds from your own HTTPS 2FAuth server through Garmin Connect and generates time-based codes on the watch, even when the phone is offline. It attempts daily sync when available. Browse accounts and groups, mark favourites, and view codes with a countdown. This is an unofficial community client independent of Garmin and the 2FAuth maintainers.
+
+**Security disclosure.** Sync stores copies of your TOTP seeds on the watch. Anyone who extracts a seed can generate future codes until you replace that seed at the original service. On a tested iPhone, Garmin Connect forwarded the 2FAuth access token to a different HTTPS host on redirect. Connect IQ gives this app no documented redirect control. Use a canonical HTTPS URL for an instance you control, and install the app only if you accept these risks.
