@@ -6,7 +6,16 @@
 
 ## Garmin application settings
 
-The app defines Instance name, HTTPS installation URL and Personal access token. It also defines auto refresh, inactivity lock, order, default group, username display, vibration, countdown warning and remember selection. When installed through the Connect IQ Store, open the app's entry under **My Device** in the Connect IQ mobile app and open **Settings**. Garmin Express can expose settings for supported Store installations. A USB-sideloaded PRG commonly lacks this UI. Garmin describes using a simulator-generated SET file with the same basename under `GARMIN/APPS/SETTINGS`. This workflow and native text entry remain on the physical verification checklist. [Garmin sideload and settings FAQ](https://forums.garmin.com/developer/connect-iq/w/wiki/4/new-developer-faq)
+The app defines Instance name, HTTPS installation URL and Personal access token. It also defines auto refresh, inactivity lock, order, default group, username display, vibration, countdown warning and remember selection. When installed through the Connect IQ Store, open the app's entry under **My Device** in the Connect IQ mobile app and open **Settings**. Garmin Express can expose settings for supported Store installations. A USB-sideloaded PRG does not get the Store settings screen. [Garmin sideload and settings FAQ](https://forums.garmin.com/developer/connect-iq/w/wiki/4/new-developer-faq)
+
+### Configure a Windows USB sideload
+
+1. Install `TwoFAuth.prg` in `GARMIN/APPS` and open it once on the watch. This lets it create its default settings.
+2. Put the SDK build's `TwoFAuth-settings.json` alongside the two files in [scripts/sideload-settings](../scripts/sideload-settings). Launch **Configure TwoFAuth.cmd** on the PC with the Garmin SDK and Java installed. Enter the URL, an optional name and your access token. The token prompt hides input, and the helper writes a local `TwoFAuth.SET` using Garmin's SDK serializer.
+3. Reconnect the watch and copy only `TwoFAuth.SET` to `GARMIN/APPS/SETTINGS`. The settings filename must have the same basename as the installed PRG. Disconnect USB and reopen the app to sync.
+4. Delete the extra PC copy of `TwoFAuth.SET` when you are done. It contains your token and sets other preferences to their build defaults. Keep the helper files so you can make a new settings file if needed.
+
+The simulator loaded a file generated with this SDK serializer and synced using its synthetic URL and token. The transfer still needs verification on a physical Forerunner 170. [Garmin forum instructions for sideloaded settings](https://forums.garmin.com/developer/connect-iq/f/discussion/5382/user-settings-on-development-app-on-actual-device/36200)
 
 ## Instance shapes
 
