@@ -14,7 +14,6 @@ The upstream latest YAML identified itself as 1.10.0 when inspected. Account and
 
 Garmin's documented persistent app properties can be edited by its settings clients. Current documentation provides no hardware-bound vault or confidentiality guarantee for settings through the entire synchronization and sideload path. Garmin's developer FAQ describes the sideload SET file approach. The standard phone settings UI should be verified using an authorized Store beta. [Garmin developer FAQ](https://forums.garmin.com/developer/connect-iq/w/wiki/4/new-developer-faq) · [App settings](https://developer.garmin.com/connect-iq/core-topics/properties-and-app-settings/)
 
-
 ## Observed results
 
 The simulator received HTTP 200 and a native Monkey C Array with nine records for the authenticated account list. A native Dictionary arrived for the selected account. The same list also arrived as a String when text response mode was requested. Native JSON mode is sufficient on the installed simulator and avoids a separate parser. This does not establish support on each Garmin Connect mobile transport.

@@ -4,13 +4,11 @@ Forerunner 170, Garmin Connect, trusted HTTPS 2FAuth server, Windows with Java a
 
 ## Download
 
-
 - [v0.2.0, latest](https://github.com/willtheorangeguy/garmin-2fauth/releases/tag/v0.2.0) syncs TOTP seeds, generates codes on the watch and attempts a daily sync. Get `TwoFAuth.prg` and, for PC setup, `TwoFAuth-Windows-Setup.zip`.
 - [v0.1.0](https://github.com/willtheorangeguy/garmin-2fauth/releases/tag/v0.1.0) is the historical simulator and transport preview. It uses synthetic credentials only and retrieves codes from the fixture when you open an account.
 - The optional `.iq` asset is the development-signed **Store package**. Use the `.prg` for USB installation. These GitHub releases are developer previews. There is no Connect IQ Store listing.
 
 ## Install and configure
-
 
 ### 1. Get your 2FAuth credentials
 

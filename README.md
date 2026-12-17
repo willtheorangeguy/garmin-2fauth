@@ -53,7 +53,7 @@ Follow the [installation guide](docs/installation.md) to sideload the app and co
 
 ## Support
 
-Open a [GitHub Discussion](https://github.com/willtheorangeguy/garmin-2fauth/discussions/new) or file an [issue](https://github.com/willtheorangeguy/garmin-2fauth/issues/new/choose).
+File an [issue](https://github.com/willtheorangeguy/garmin-2fauth/issues/new/choose).
 
 ## Contributing
 

@@ -29,12 +29,14 @@ On Windows, use `New-Item -ItemType Directory -Force .local` in place of `mkdir 
 ## Synthetic fixture
 
 1. On Windows run `./scripts/devcert.ps1`. On Linux/macOS run the following from the repository:
+
    ```sh
    mkdir -p .local
    openssl req -x509 -newkey rsa:2048 -nodes -days 3 -subj '/CN=2FAuth Development Fixture' \
      -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' \
      -keyout .local/mock-key.pem -out .local/mock-cert.pem
    ```
+
 2. Run `docker compose up` or `python mock/server.py` in a separate terminal. Both bind port 9443 locally by default. The simulator fixture URI is `https://127.0.0.1:9443`.
 3. Launch the official Simulator from SDK tools or **Monkey C: Start Simulator**. For the short-lived self-signed fixture, temporarily uncheck **Settings → Use Device HTTPS Requirements**. The app still uses an HTTPS URL. Re-enable strict mode after the fixture run.
 4. Run `python scripts/ciq.py fixture` to build and run a separate application identity with synthetic defaults. For a scenario, add `--scenario zeros`, `--scenario slow` or a different scenario below. The fixture compiler inputs are generated under `.local/`. The regular application starts with empty instance settings.
