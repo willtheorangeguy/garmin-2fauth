@@ -60,13 +60,13 @@ python scripts/ciq.py fixture-sideload --fixture-url https://fixture.example.net
 
 1. Serve the development fixture over trusted HTTPS. If an HTTPS terminator is already available, it can forward to `python mock/server.py --plain-http` on loopback. Open Garmin Connect on the paired iPhone, sideload `build/fixture/TwoFAuthRelay.prg` and open **2FAuth Relay Test**. Confirm the initial list shows nine synthetic accounts, then open GitHub to check local generation from the synced synthetic seed.
 2. Run a second HTTPS listener as the sink. Restart the source fixture with `--redirect-origin https://sink.example.net --redirect-status 302` alongside its original arguments. Repeat from the watch by reopening the fixture app or using **Refresh accounts**. The source logs that it received the synthetic header. The sink shows **Header absent** or **Header forwarded** in the response and logs only the presence of the header.
-3. Treat no sink hit as inconclusive until the sink's reachability and the source's redirect response are independently verified. Repeat for the redirect codes and origin combinations in the [physical test checklist](COMPATIBILITY.md). Two ports on one hostname test a change of origin. A separate hostname is necessary to test a redirect to a different host.
+3. Treat no sink hit as inconclusive until the sink's reachability and the source's redirect response are independently verified. Repeat for the redirect codes and origin combinations in the [physical test checklist](compatibility.md). Two ports on one hostname test a change of origin. A separate hostname is necessary to test a redirect to a different host.
 
 ## Verification on Windows
 
 - The offline preview is built with SDK 9.2.0 for `fr170`. Monkey C tests exercise RFC 6238 SHA-1 and SHA-256 vectors, leading zeros, variable periods, seed allowlisting and the daily due rule. The Python fixture tests exercise the account contract, synthetic seed import and redirect controls.
 - The simulator imported nine synthetic account records. With the local HTTPS fixture stopped, it displayed and rotated an eight-digit code from its stored snapshot. After restarting the app while the fixture was down, the same account list loaded and a selected code was generated. The simulator showed approximately 33.2 kB used on that screen.
-- Scheduled background sync and account configuration on the physical watch remain on the [device checklist](COMPATIBILITY.md).
+- Scheduled background sync and account configuration on the physical watch remain on the [device checklist](compatibility.md).
 - Docker Compose configuration validation and the direct Python fixture were used on Windows.
 
 The mock exposes a published synthetic RFC test seed. Use only fixture values in simulator screenshots and HTTP diagnostics.

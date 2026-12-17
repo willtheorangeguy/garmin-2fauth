@@ -2,7 +2,7 @@
 
 ## Trust boundary
 
-The offline design synchronizes underlying TOTP seeds from the configured HTTPS 2FAuth instance through Garmin Connect. After a successful sync the watch can generate codes while offline. Every sync sends the PAT in an Authorization header. A physical Forerunner 170 paired with an iPhone forwarded the synthetic header to a different HTTPS hostname on all five redirect codes tested. Garmin's API has no documented way to block the redirect or observe its destination. An unauthenticated preflight cannot guarantee the behavior of a later authenticated request. [Feasibility results](FEASIBILITY.md) · [Garmin Communications API](https://developer.garmin.com/connect-iq/api-docs/Toybox/Communications.html)
+The offline design synchronizes underlying TOTP seeds from the configured HTTPS 2FAuth instance through Garmin Connect. After a successful sync the watch can generate codes while offline. Every sync sends the PAT in an Authorization header. A physical Forerunner 170 paired with an iPhone forwarded the synthetic header to a different HTTPS hostname on all five redirect codes tested. Garmin's API has no documented way to block the redirect or observe its destination. An unauthenticated preflight cannot guarantee the behavior of a later authenticated request. [Feasibility results](feasibility.md) · [Garmin Communications API](https://developer.garmin.com/connect-iq/api-docs/Toybox/Communications.html)
 
 Install and configure the app only if you accept this risk and the consequences of storing seeds on the watch. Use a canonical HTTPS URL for an instance you trust. HTTPS protects data in transit to a recipient, including a redirect recipient if the relay sends the header there.
 

@@ -21,7 +21,7 @@ Source for model profiles and screen classes. [Garmin compatible devices](https:
 - [ ] Test sideload SET settings. Verify Store settings round trip separately with an expressly authorized beta.
 - [x] Verify an unauthenticated 2FAuth API request over private LAN HTTPS from the Forerunner 170 paired to an iPhone. Enable Garmin Connect's Local Network permission when iOS blocks the request.
 - [ ] Synchronize synthetic account seeds through the paired phone. Verify public and private routes and Tailscale as applicable. Repeat on Android and iOS before claiming both.
-- [x] Measure cross-host HTTPS redirects on the physical Forerunner 170 paired with an iPhone. The sink received the synthetic Authorization header for 301, 302, 303, 307 and 308. This fails the release requirement. [Feasibility results](FEASIBILITY.md)
+- [x] Measure cross-host HTTPS redirects on the physical Forerunner 170 paired with an iPhone. The sink received the synthetic Authorization header for 301, 302, 303, 307 and 308. This fails the release requirement. [Feasibility results](feasibility.md)
 - [ ] Re-run redirect checks against any proposed safe transport, including cross-host and port changes, HTTPS to HTTP, and chained redirects.
 - [ ] Check groups, duplicate usernames, favourites, leading zeroes, eight digits, a nonstandard period, and HOTP suppression. Compare a selected local code to an independent RFC 6238 implementation using the synthetic seed and current time.
 - [ ] Unpair phone or take the server offline while a code is active. Check local code rotation, expiry hiding, back/lock cleanup, and Glance privacy. Reopen the app offline to verify the snapshot survives restart.
