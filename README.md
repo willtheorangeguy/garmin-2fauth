@@ -49,7 +49,7 @@ Follow the [installation guide](docs/installation.md) to sideload the app and co
 
 ## Documentation
 
-[Documentation site](https://williamvdg.me/garmin-2fauth/) · [Documentation index](docs/index.md) · [Installation](docs/installation.md) · [Configuration](docs/configuration.md) · [Troubleshooting](docs/troubleshooting.md)
+[Documentation site](https://williamvdg.me/garmin-2fauth/) · [Documentation index](docs/index.md) · [Installation](docs/installation.md) · [Configuration](docs/configuration.md) · [Troubleshooting](docs/troubleshooting.md) · [Privacy](PRIVACY.md)
 
 ## Support
 
@@ -58,6 +58,8 @@ File an [issue](https://github.com/willtheorangeguy/garmin-2fauth/issues/new/cho
 ## Contributing
 
 Contributions welcome. See the org-wide [Contributing Guide](https://github.com/willtheorangeguy/.github/blob/main/CONTRIBUTING.md) and [Code of Conduct](https://github.com/willtheorangeguy/.github/blob/main/CODE_OF_CONDUCT.md).
+
+See also the [project-specific contribution guide](CONTRIBUTING.md).
 
 ## License
 
